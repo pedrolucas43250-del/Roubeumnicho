@@ -1,0 +1,1497 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ROUBE UM NICHO 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+:root{
+  --bg1:#150a29; --bg2:#2a0f4a; --pink:#ff2fb0; --cyan:#2ff3ff; --yellow:#f4ff2f;
+  --lime:#7CFF3B; --panel:#1c0f33; --panel2:#251340; --line:#4a2a7a;
+  --comum:#9aa0a6; --raro:#2196f3; --epico:#b344ff;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none;}
+html,body{height:100%;}
+body{
+  margin:0; font-family:'Poppins',sans-serif; color:#fff;
+  background:linear-gradient(160deg,var(--bg1),var(--bg2) 60%, #10071f);
+  min-height:100vh; overflow:hidden;
+  display:flex; flex-direction:column;
+}
+h1,h2,h3,.display{font-family:'Baloo 2',cursive;}
+button{font-family:'Poppins',sans-serif; cursor:pointer;}
+
+#hud{
+  z-index:30; display:flex; align-items:center; justify-content:space-between; gap:10px;
+  padding:8px 12px; background:rgba(15,7,30,0.85); backdrop-filter:blur(6px);
+  border-bottom:2px solid var(--pink); box-shadow:0 4px 20px rgba(255,47,176,.25);
+}
+#logo{font-family:'Baloo 2'; font-weight:800; font-size:clamp(14px,4vw,19px);
+  background:linear-gradient(90deg,var(--pink),var(--yellow),var(--cyan));
+  -webkit-background-clip:text; background-clip:text; color:transparent;
+  letter-spacing:.5px; white-space:nowrap;}
+#moneyBox{
+  font-family:'Baloo 2'; font-weight:700; font-size:clamp(14px,4.5vw,20px);
+  color:var(--lime); text-shadow:0 0 12px rgba(124,255,59,.6);
+  background:rgba(0,0,0,.35); padding:5px 12px; border-radius:999px; border:2px solid var(--lime);
+  white-space:nowrap;
+}
+#multBox{font-size:10px; color:var(--yellow); text-align:right; line-height:1.25;}
+#slotsBox{font-size:10px; color:var(--cyan); text-align:right; line-height:1.25; white-space:nowrap;}
+#luckyBadge{display:none; font-size:10px; font-weight:800; color:#1a1200; background:linear-gradient(90deg,#ffe066,#ffb703); padding:5px 10px; border-radius:999px; white-space:nowrap; box-shadow:0 0 10px rgba(255,183,3,.6); animation:luckyPulse 1s ease-in-out infinite;}
+@keyframes luckyPulse{0%,100%{transform:scale(1)} 50%{transform:scale(1.06)}}
+
+#worldWrap{position:relative; flex:1; min-height:0;}
+#world3d{width:100%; height:100%; display:block; touch-action:none;}
+#joystickBase{position:absolute; left:16px; bottom:16px; width:104px; height:104px; border-radius:50%; background:rgba(255,255,255,.14); border:2px solid rgba(255,255,255,.45); z-index:25; touch-action:none;}
+#joystickNub{position:absolute; left:50%; top:50%; width:46px; height:46px; transform:translate(-50%,-50%); border-radius:50%; background:rgba(255,47,176,.7); border:2px solid #fff; pointer-events:none;}
+#interactPrompt{position:absolute; left:50%; bottom:22px; transform:translateX(-50%); z-index:25; display:none;}
+#interactPrompt button{padding:12px 18px; border-radius:14px; border:none; background:var(--lime); color:#0a1a05; font-weight:800; font-size:12.5px; box-shadow:0 4px 14px rgba(0,0,0,.45); white-space:nowrap;}
+#carryBanner{position:fixed; top:66px; left:0; right:0; z-index:35; text-align:center; display:none; pointer-events:none;}
+#carryBanner span{background:rgba(0,0,0,.8); border:2px solid var(--pink); padding:6px 14px; border-radius:10px; font-weight:700; font-size:11.5px;}
+
+/* Barra de ações: agora um menu vertical compacto no lado direito da tela */
+#actionBar{
+  position:absolute; right:10px; top:50%; transform:translateY(-50%);
+  z-index:30; display:flex; flex-direction:column; gap:7px;
+}
+.action-btn{
+  width:52px; height:52px; border:none; border-radius:13px; padding:3px 2px; font-weight:700; font-size:8px;
+  color:#fff; background:linear-gradient(160deg,#3a1a63,#2a0f4a); border:2px solid var(--line);
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; transition:.12s;
+}
+.action-btn:active{transform:scale(.9);}
+.action-btn.pink{border-color:var(--pink); box-shadow:0 0 10px rgba(255,47,176,.4);}
+.action-btn.cyan{border-color:var(--cyan); box-shadow:0 0 10px rgba(47,243,255,.35);}
+.action-btn.yellow{border-color:var(--yellow); box-shadow:0 0 10px rgba(244,255,47,.3);}
+.action-btn.lime{border-color:var(--lime); box-shadow:0 0 10px rgba(124,255,59,.35);}
+.action-btn:disabled{opacity:.4;}
+.action-btn .big{font-size:17px; line-height:1;}
+
+
+.modal-overlay{position:fixed; inset:0; background:rgba(6,2,14,.8); z-index:100; display:none; align-items:center; justify-content:center; padding:16px;}
+.modal-overlay.show{display:flex;}
+.modal-box{background:var(--panel); border:2px solid var(--yellow); border-radius:18px; padding:18px; max-width:420px; width:100%; max-height:85vh; overflow-y:auto; box-shadow:0 0 40px rgba(244,255,47,.25);}
+.modal-box h2{margin-top:0; font-size:18px;}
+.modal-close{float:right; background:none; border:none; color:#fff; font-size:20px; cursor:pointer;}
+.modal-actions{display:flex; gap:8px; margin-top:14px;}
+.modal-actions button{flex:1; padding:10px; border-radius:10px; border:2px solid var(--line); background:var(--panel2); color:#fff; font-weight:700;}
+.modal-actions .confirm{border-color:var(--lime); color:var(--lime);}
+.modal-actions .cancel{border-color:var(--pink); color:var(--pink);}
+
+#dexGrid{display:grid; grid-template-columns:repeat(auto-fill,minmax(100px,1fr)); gap:8px;}
+.dex-card{background:var(--panel2); border-radius:12px; padding:8px 4px; text-align:center; border:2px solid var(--line); font-size:10px;}
+.dex-card.locked{opacity:.35;}
+.dex-card .emo{font-size:24px;}
+.rarity-badge{display:inline-block; font-size:8px; font-weight:700; padding:1px 6px; border-radius:8px; margin-top:3px; color:#000;}
+
+#lojaGrid,#vendaGrid{display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;}
+.loja-item{background:var(--panel2); border-radius:12px; padding:8px; text-align:center; border:2px solid var(--line);}
+.loja-item button{margin-top:6px; width:100%; padding:6px; border-radius:8px; border:none; background:var(--lime); color:#0a1a05; font-weight:700; font-size:10.5px;}
+.loja-item button:disabled{background:#555; color:#999;}
+.empty-hint{opacity:.6; font-size:12px; text-align:center; padding:14px 8px;}
+
+#toastWrap{position:fixed; top:66px; left:0; right:0; z-index:90; display:flex; flex-direction:column; align-items:center; gap:6px; pointer-events:none;}
+.toast{background:rgba(0,0,0,.8); border:2px solid var(--yellow); padding:8px 14px; border-radius:10px; font-size:12.5px; font-weight:700; animation:toastIn .25s ease, toastOut .3s ease 2.2s forwards;}
+@keyframes toastIn{from{opacity:0; transform:translateY(-10px)} to{opacity:1; transform:none}}
+@keyframes toastOut{to{opacity:0; transform:translateY(-10px)}}
+.float-money{position:fixed; z-index:80; font-weight:800; font-family:'Baloo 2'; color:var(--lime); pointer-events:none; animation:floatUp 1s ease-out forwards; text-shadow:0 0 6px #000;}
+@keyframes floatUp{from{opacity:1; transform:translateY(0) scale(1)} to{opacity:0; transform:translateY(-60px) scale(1.3)}}
+.particle{position:fixed; z-index:79; border-radius:50%; pointer-events:none; animation:pop .7s ease-out forwards;}
+@keyframes pop{from{opacity:1; transform:translate(0,0) scale(1)} to{opacity:0; transform:translate(var(--dx),var(--dy)) scale(.2)}}
+
+#rebirthInfo{font-size:12px; margin-bottom:10px; line-height:1.5;}
+.small-hint{font-size:11px; opacity:.7; margin-bottom:8px;}
+::-webkit-scrollbar{width:6px;} ::-webkit-scrollbar-thumb{background:var(--pink); border-radius:6px;}
+#loadingMsg{position:fixed; inset:0; background:#0a0517; color:#fff; display:flex; align-items:center; justify-content:center; z-index:999; font-family:'Baloo 2'; font-size:18px; text-align:center; padding:20px;}
+
+/* ================= FORÇAR PAISAGEM =================
+   Jogo feito para landscape. Em telas estreitas/portrait, escondemos o jogo
+   e mostramos um aviso pedindo pra girar o celular (bloqueio automático de
+   orientação só funciona em alguns navegadores e exige tela cheia). */
+#rotateOverlay{
+  position:fixed; inset:0; z-index:1000; display:none; flex-direction:column;
+  align-items:center; justify-content:center; gap:14px; text-align:center; padding:24px;
+  background:radial-gradient(circle at 50% 30%, #2a0f4a, #0a0517 75%); color:#fff;
+}
+#rotateOverlay .ico{font-size:54px; animation:rotHint 1.6s ease-in-out infinite;}
+@keyframes rotHint{0%,100%{transform:rotate(0deg)} 50%{transform:rotate(90deg)}}
+#rotateOverlay h2{font-family:'Baloo 2'; font-size:20px; margin:0; color:var(--yellow);}
+#rotateOverlay p{font-size:13px; opacity:.85; max-width:280px; margin:0;}
+#rotateOverlay button{margin-top:6px; padding:10px 18px; border-radius:12px; border:2px solid var(--lime); background:transparent; color:var(--lime); font-weight:700; font-size:12px;}
+@media (orientation: portrait){
+  #rotateOverlay{display:flex;}
+  #hud,#worldWrap,#actionBar,#carryBanner,#toastWrap{display:none !important;}
+}
+
+/* ===== MULTIPLAYER ONLINE ===== */
+#onlineHud{
+  position:fixed; left:10px; top:54px; z-index:40;
+  display:flex; align-items:center; gap:7px; pointer-events:none;
+}
+#onlineStatus,#onlinePlayers{
+  background:rgba(0,0,0,.72); border:1px solid var(--cyan);
+  color:#fff; border-radius:999px; padding:4px 8px; font-size:9px;
+  box-shadow:0 0 10px rgba(47,243,255,.2);
+}
+#onlineStatus.ok{border-color:var(--lime); color:var(--lime)}
+#onlineStatus.bad{border-color:#ff5b5b; color:#ff8b8b}
+#nameModal{z-index:2000}
+#nameModal .modal-box{border-color:var(--cyan)}
+#playerNameInput{
+  width:100%; padding:11px; border-radius:10px; border:2px solid var(--line);
+  background:#10071f; color:#fff; font:600 14px Poppins,sans-serif; outline:none;
+}
+#joinOnlineBtn{
+  width:100%; margin-top:10px; padding:11px; border-radius:10px;
+  border:2px solid var(--lime); background:transparent; color:var(--lime);
+  font-weight:800;
+}
+.remote-name{
+  position:fixed; z-index:75; pointer-events:none; transform:translate(-50%,-100%);
+  background:rgba(0,0,0,.75); border:1px solid var(--cyan); border-radius:7px;
+  padding:2px 6px; font-size:9px; font-weight:700; white-space:nowrap;
+}
+
+</style>
+</head>
+<body>
+
+<div id="loadingMsg">🥚 Carregando o mundo dos brainrots...</div>
+
+<div id="rotateOverlay">
+  <div class="ico">📱</div>
+  <h2>GIRE SEU CELULAR!</h2>
+  <p>ROUBE UM NICHO foi feito para jogar na horizontal (paisagem). Vire o aparelho para continuar.</p>
+  <button id="btnTryLock">🔄 Tentar travar em paisagem</button>
+</div>
+
+
+<div id="onlineHud">
+  <div id="onlineStatus">● OFFLINE</div>
+  <div id="onlinePlayers">0 ONLINE</div>
+</div>
+<div class="modal-overlay show" id="nameModal">
+  <div class="modal-box">
+    <h2>🌐 MULTIPLAYER</h2>
+    <div class="small-hint">Escolha seu nome para entrar na mesma sala que outros jogadores.</div>
+    <input id="playerNameInput" maxlength="16" autocomplete="off" placeholder="Seu nome">
+    <button id="joinOnlineBtn">ENTRAR ONLINE</button>
+    <div class="small-hint" style="margin-top:10px">
+      Se o servidor ainda não estiver disponível, o jogo continuará em modo local.
+    </div>
+  </div>
+</div>
+
+<div id="hud">
+  <div id="logo">🥷 ROUBE UM NICHO</div>
+  <div id="luckyBadge">🍀 LUCKY x2</div>
+  <div id="moneyBox">💰 $0</div>
+  <div id="slotsBox">🏠 0/20</div>
+  <div id="multBox">Rebirths: 0<br>x1.0</div>
+</div>
+
+<div id="worldWrap">
+  <canvas id="world3d"></canvas>
+  <div id="joystickBase"><div id="joystickNub"></div></div>
+  <div id="interactPrompt"><button id="interactBtn"></button></div>
+  <div id="actionBar">
+    <button class="action-btn pink" id="btnLoja"><span class="big">🏪</span>LOJA</button>
+    <button class="action-btn cyan" id="btnDex"><span class="big">📖</span>DEX</button>
+    <button class="action-btn yellow" id="btnRebirth"><span class="big">🔄</span>REBIRTH</button>
+    <button class="action-btn lime" id="btnProtect"><span class="big">🛡️</span>PROTEGER</button>
+  </div>
+</div>
+<div id="carryBanner"><span id="carryText"></span></div>
+
+<div id="toastWrap"></div>
+
+<div class="modal-overlay" id="modalLoja">
+  <div class="modal-box">
+    <button class="modal-close" data-close>✕</button>
+    <h2>🏪 LOJA</h2>
+    <div class="small-hint">Compre brainrots já descobertos direto, sem precisar achá-los no mapa.</div>
+    <div id="lojaGrid"></div>
+    <h2 style="margin-top:18px;">📤 VENDER</h2>
+    <div class="small-hint">Vende por metade do preço de compra. Útil pra abrir espaço quando a base estiver cheia.</div>
+    <div id="vendaGrid"></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalDex">
+  <div class="modal-box">
+    <button class="modal-close" data-close>✕</button>
+    <h2>📖 NICHOdex</h2>
+    <div id="dexGrid"></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalRebirth">
+  <div class="modal-box">
+    <button class="modal-close" data-close>✕</button>
+    <h2>🔄 REBIRTH</h2>
+    <div id="rebirthInfo"></div>
+    <div class="modal-actions">
+      <button class="cancel" data-close>Cancelar</button>
+      <button class="confirm" id="confirmRebirth">Fazer Rebirth</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ================= DADOS DOS BRAINROTS ================= */
+const nichos = [
+  {nome:"Cavalona",       tipo:"cavalona",    preco:80,   renda:5,   raridade:"Comum",   emoji:"🐴", peso:48},
+  {nome:"Tatu do Bem",    tipo:"tatudobem",   preco:220,  renda:14,  raridade:"Incomum", emoji:"😇", peso:25},
+  {nome:"Galopêra",       tipo:"galopera",    preco:500,  renda:25,  raridade:"Raro",    emoji:"🐓", peso:20},
+  {nome:"Galopá",         tipo:"galopa",      preco:1000, renda:60,  raridade:"Épico",   emoji:"🐔", peso:7},
+  {nome:"Bota com Pressão", tipo:"botapressao", preco:5000, renda:300, raridade:"Secreto", emoji:"👢", peso:8},
+  {nome:"Trem Bala",      tipo:"trembala",    preco:8000, renda:450, raridade:"Secreto", emoji:"🚄", peso:5},
+];
+const RARITY_COLOR = {Comum:"#9aa0a6", Incomum:"#4caf50", Raro:"#2196f3", "Épico":"#b344ff", Secreto:"#ffd700"};
+const RARITY_SCALE = {Comum:0.62, Incomum:0.58, Raro:0.55, "Épico":0.62, Secreto:0.68};
+
+/* Eventos de servidor (o primeiro: Lucky, dobra a chance de brainrots raros) */
+let serverEvent = { luckyUntil: 0, nextLuckyCheckAt: Date.now() + 25000 };
+function luckyActive(){ return Date.now() < serverEvent.luckyUntil; }
+function luckyMultiplier(){ return luckyActive() ? 2 : 1; }
+
+/* ================= ESTADO ================= */
+const SAVE_KEY = "roubeUmNicho3d_save_v3";
+let state = {
+  money: 100, owned: [], discovered: [], rebirths: 0, multiplier: 1,
+  protectUntil: 0, protectCooldownUntil: 0, npcs: null, carrying: null, maxSlots: 20
+};
+let nextUid = 1;
+function makeNpcNicho(){ const n = pickWeighted(); return {...n, uid:"npc"+(nextUid++)}; }
+function defaultNpcs(){
+  return [
+    {nome:"Rei TT", protectedUntil:0, nichos:[makeNpcNicho(),makeNpcNicho(),makeNpcNicho()]},
+    {nome:"Zoeira Corp", protectedUntil:0, nichos:[makeNpcNicho(),makeNpcNicho()]},
+    {nome:"Fama Fácil", protectedUntil:0, nichos:[makeNpcNicho(),makeNpcNicho(),makeNpcNicho()]},
+  ];
+}
+function load(){
+  try{ const raw = localStorage.getItem(SAVE_KEY); if(raw){ state = Object.assign(state, JSON.parse(raw)); } }catch(e){}
+  if(!state.npcs || !state.npcs.length){ state.npcs = defaultNpcs(); }
+  state.carrying = null; // nunca restaura "carregando" de um save antigo
+  let maxUid = 0;
+  [...state.owned, ...state.npcs.flatMap(n=>n.nichos)].forEach(n=>{
+    const m = /\d+/.exec(n.uid||""); if(m) maxUid = Math.max(maxUid, parseInt(m[0]));
+  });
+  nextUid = maxUid+1;
+}
+function save(){
+  try{
+    const {carrying, ...rest} = state; // não salva o objeto 3D "carrying"
+    localStorage.setItem(SAVE_KEY, JSON.stringify(rest));
+  }catch(e){}
+}
+
+/* ================= UTIL ================= */
+/* "Sacola" de sorteio: garante que os 3 brainrots apareçam de forma proporcional
+   ao peso, sem depender só da sorte pura (senão o mais raro pode demorar demais
+   pra aparecer numa sessão curta). */
+let spawnBag = [];
+function refillSpawnBag(){
+  spawnBag = [];
+  const boost = luckyMultiplier();
+  nichos.forEach(n=>{
+    if(n.raridade==="Secreto"){
+      if(!luckyActive()) return; // só existe chance dela aparecer durante o evento Lucky
+      const copies = Math.max(1, Math.round(n.peso/10));
+      for(let i=0;i<copies;i++) spawnBag.push(n);
+      return;
+    }
+    const pesoEfetivo = n.raridade==="Comum" ? n.peso : n.peso*boost;
+    const copies = Math.max(1, Math.round(pesoEfetivo/10));
+    for(let i=0;i<copies;i++) spawnBag.push(n);
+  });
+  for(let i=spawnBag.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [spawnBag[i],spawnBag[j]] = [spawnBag[j],spawnBag[i]];
+  }
+}
+function pickWeighted(){
+  if(spawnBag.length===0) refillSpawnBag();
+  return spawnBag.pop();
+}
+function fmtMoney(v){ return "$"+Math.floor(v).toLocaleString("pt-BR"); }
+function toast(msg){
+  const wrap = document.getElementById("toastWrap");
+  const el = document.createElement("div"); el.className="toast"; el.textContent=msg;
+  wrap.appendChild(el); setTimeout(()=>el.remove(), 2600);
+}
+function floatMoneyAt(x,y,text){
+  const el = document.createElement("div"); el.className="float-money"; el.textContent=text;
+  el.style.left=x+"px"; el.style.top=y+"px"; el.style.fontSize="16px";
+  document.body.appendChild(el); setTimeout(()=>el.remove(), 1000);
+}
+function burstParticlesAt(x,y,color){
+  for(let i=0;i<10;i++){
+    const p = document.createElement("div"); p.className="particle";
+    const ang = Math.random()*Math.PI*2, dist = 30+Math.random()*40;
+    p.style.setProperty("--dx", Math.cos(ang)*dist+"px");
+    p.style.setProperty("--dy", Math.sin(ang)*dist+"px");
+    p.style.left=x+"px"; p.style.top=y+"px";
+    p.style.width=p.style.height=(4+Math.random()*5)+"px";
+    p.style.background = "#"+color.toString(16).padStart(6,"0");
+    document.body.appendChild(p); setTimeout(()=>p.remove(),720);
+  }
+}
+/* Voz robótica: alguns navegadores mobile só liberam o SpeechSynthesis depois de
+   um primeiro toque na tela, e a lista de vozes carrega de forma assíncrona.
+   speechUnlocked + o listener no fim do arquivo cuidam disso. */
+let speechUnlocked = false;
+function speak(nome){
+  try{
+    if(!("speechSynthesis" in window)) return;
+    const doSpeak = ()=>{
+      const u = new SpeechSynthesisUtterance(nome);
+      u.lang = "pt-BR"; u.pitch = 0.25+Math.random()*0.12; u.rate = 1.08; u.volume = 1;
+      const voices = speechSynthesis.getVoices();
+      const ptVoice = voices.find(v=>v.lang && v.lang.toLowerCase().startsWith("pt")) || voices[0];
+      if(ptVoice) u.voice = ptVoice;
+      speechSynthesis.cancel();
+      speechSynthesis.speak(u);
+    };
+    if(speechSynthesis.getVoices().length===0){
+      speechSynthesis.addEventListener("voiceschanged", doSpeak, {once:true});
+      setTimeout(doSpeak, 200); // rede de segurança caso voiceschanged não dispare
+    } else {
+      doSpeak();
+    }
+  }catch(e){}
+}
+function unlockSpeech(){
+  if(speechUnlocked || !("speechSynthesis" in window)) return;
+  speechUnlocked = true;
+  try{
+    const u = new SpeechSynthesisUtterance(" ");
+    u.volume = 0; u.lang = "pt-BR";
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+function playCustomAudioIfAvailable(nome){
+  // Preparado para futuramente usar arquivo de áudio próprio:
+  // const audio = new Audio('sons/'+nome+'.mp3'); audio.play(); return true;
+  return false;
+}
+function discover(nome){
+  if(!state.discovered.includes(nome)){
+    state.discovered.push(nome);
+    toast("✨ NOVO BRAINROT DESCOBERTO: "+nome.toUpperCase()+"!");
+  }
+}
+function rarityBadge(rar){ return `<span class="rarity-badge" style="background:${RARITY_COLOR[rar]};color:#000">${rar}</span>`; }
+function solidColor(rar){ return RARITY_COLOR[rar]||"#fff"; }
+function solidColorHex(rar){ return {Comum:0x9aa0a6, Incomum:0x4caf50, Raro:0x2196f3, "Épico":0xb344ff, Secreto:0xffd700}[rar]||0xffffff; }
+function clamp(v,a,b){ return Math.max(a,Math.min(b,v)); }
+
+/* ================= MODELOS VOXEL DOS 3 BRAINROTS ================= */
+const L = (m)=>new THREE.MeshLambertMaterial({color:m});
+
+function buildGalopera(){
+  const g = new THREE.Group();
+  const bodyMat = L(0x2ecc71);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1,1.05,0.8), bodyMat); body.position.y=0.62; g.add(body);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.85,0.65,0.72), bodyMat); head.position.set(0,1.3,0); g.add(head);
+  const comb = new THREE.Mesh(new THREE.BoxGeometry(0.32,0.3,0.28), L(0xe63946)); comb.position.set(0,1.78,0); g.add(comb);
+  const beak = new THREE.Mesh(new THREE.BoxGeometry(0.65,0.17,0.34), L(0xf4c430)); beak.position.set(-0.72,1.2,0); g.add(beak);
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.65,0.05,0.35), L(0x1c1c1c)); stripe.position.set(-0.72,1.14,0); g.add(stripe);
+  const eye = new THREE.Mesh(new THREE.BoxGeometry(0.1,0.1,0.05), L(0x0a0a0a)); eye.position.set(-0.18,1.35,0.37); g.add(eye);
+  const wing = new THREE.Mesh(new THREE.BoxGeometry(0.2,0.5,0.5), L(0xe8792a)); wing.position.set(0.42,0.85,0.14); g.add(wing);
+  const leg1 = new THREE.Mesh(new THREE.BoxGeometry(0.2,0.32,0.2), L(0xf4c430)); leg1.position.set(-0.18,0.02,0.14); g.add(leg1);
+  const leg2 = new THREE.Mesh(new THREE.BoxGeometry(0.2,0.32,0.2), L(0x2dd4bf)); leg2.position.set(0.18,0.02,-0.1); g.add(leg2);
+  return g;
+}
+function buildGalopa(){
+  const g = new THREE.Group();
+  const orange = L(0xe8792a);
+  const legBody1 = new THREE.Mesh(new THREE.BoxGeometry(0.5,0.95,0.42), L(0xc7ccd1)); legBody1.position.set(0.08,0.48,0.03); g.add(legBody1);
+  const legBody2 = new THREE.Mesh(new THREE.BoxGeometry(0.4,0.78,0.36), L(0xdfe3e6)); legBody2.position.set(-0.16,0.39,-0.16); g.add(legBody2);
+  const neck = new THREE.Mesh(new THREE.BoxGeometry(0.3,0.9,0.3), orange); neck.position.set(0.06,1.3,0); g.add(neck);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.85,0.55,0.7), orange); head.position.set(0.06,1.78,0); g.add(head);
+  const comb = new THREE.Mesh(new THREE.BoxGeometry(0.28,0.32,0.24), L(0xe63946)); comb.position.set(0.06,2.18,0); g.add(comb);
+  const beak = new THREE.Mesh(new THREE.BoxGeometry(0.6,0.16,0.32), L(0xf4c430)); beak.position.set(-0.55,1.68,0); g.add(beak);
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.6,0.05,0.33), L(0x1c1c1c)); stripe.position.set(-0.55,1.62,0); g.add(stripe);
+  const eye = new THREE.Mesh(new THREE.BoxGeometry(0.1,0.1,0.05), L(0x0a0a0a)); eye.position.set(0.3,1.82,0.36); g.add(eye);
+  return g;
+}
+function buildCavalona(){
+  const g = new THREE.Group();
+  const horse = L(0xa9744f), dark = L(0x7a5138);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.5,0.7,0.62), horse); body.position.set(-0.1,0.85,0); g.add(body);
+  const neck = new THREE.Mesh(new THREE.BoxGeometry(0.36,0.62,0.36), horse); neck.position.set(0.78,1.18,0); neck.rotation.z=-0.35; g.add(neck);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.55,0.35,0.4), horse); head.position.set(1.15,1.5,0); g.add(head);
+  const snout = new THREE.Mesh(new THREE.BoxGeometry(0.32,0.22,0.28), dark); snout.position.set(1.44,1.42,0); g.add(snout);
+  const ear1 = new THREE.Mesh(new THREE.BoxGeometry(0.1,0.18,0.1), dark); ear1.position.set(1.02,1.72,0.12); g.add(ear1);
+  const ear2 = new THREE.Mesh(new THREE.BoxGeometry(0.1,0.18,0.1), dark); ear2.position.set(1.02,1.72,-0.12); g.add(ear2);
+  const mane = new THREE.Mesh(new THREE.BoxGeometry(0.12,0.55,0.4), dark); mane.position.set(0.62,1.3,0); mane.rotation.z=-0.35; g.add(mane);
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.15,0.55,0.2), dark); tail.position.set(-0.85,0.85,0); g.add(tail);
+  [[-0.55,0.35],[0.5,0.32],[-0.55,-0.32],[0.5,-0.35]].forEach(p=>{
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.2,0.85,0.2), horse); leg.position.set(p[0],0.42,p[1]); g.add(leg);
+  });
+  const tarp = new THREE.Mesh(new THREE.BoxGeometry(1.6,0.16,0.78), L(0x2f6fd6)); tarp.position.set(-0.1,1.28,0); g.add(tarp);
+  const tarpStripe = new THREE.Mesh(new THREE.BoxGeometry(1.6,0.05,0.8), L(0xf4f4f4)); tarpStripe.position.set(-0.1,1.36,0); g.add(tarpStripe);
+  const rope1 = new THREE.Mesh(new THREE.BoxGeometry(0.08,0.35,0.08), L(0xd4a44c)); rope1.position.set(0.35,1.05,0.4); g.add(rope1);
+  const rope2 = new THREE.Mesh(new THREE.BoxGeometry(0.08,0.35,0.08), L(0xd4a44c)); rope2.position.set(-0.5,1.05,-0.4); g.add(rope2);
+  return g;
+}
+function buildTatuDoBem(){
+  const g = new THREE.Group();
+  const shell = L(0xb5a480), shellDark = L(0x8f7c5c), skin = L(0xe8c9a0);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.15,0.5,0.55), shell); body.position.set(0,0.5,0); g.add(body);
+  // placas do casco (segmentos)
+  for(let i=0;i<4;i++){
+    const seg = new THREE.Mesh(new THREE.BoxGeometry(0.16,0.14,0.58), i%2===0?shellDark:shell);
+    seg.position.set(-0.42+i*0.28, 0.79, 0); g.add(seg);
+  }
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.4,0.32,0.34), shell); head.position.set(0.68,0.48,0); g.add(head);
+  const snout = new THREE.Mesh(new THREE.BoxGeometry(0.26,0.16,0.16), skin); snout.position.set(0.94,0.42,0); g.add(snout);
+  const eye1 = new THREE.Mesh(new THREE.BoxGeometry(0.06,0.06,0.05), L(0x0a0a0a)); eye1.position.set(0.8,0.56,0.15); g.add(eye1);
+  const eye2 = eye1.clone(); eye2.position.z=-0.15; g.add(eye2);
+  const ear1 = new THREE.Mesh(new THREE.BoxGeometry(0.08,0.12,0.06), shellDark); ear1.position.set(0.6,0.7,0.14); g.add(ear1);
+  const ear2 = ear1.clone(); ear2.position.z=-0.14; g.add(ear2);
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.55,0.14,0.14), shellDark); tail.position.set(-0.82,0.42,0); tail.rotation.z=0.15; g.add(tail);
+  [[0.4,0.2],[0.4,-0.2],[-0.35,0.2],[-0.35,-0.2]].forEach(p=>{
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.16,0.26,0.16), shellDark);
+    leg.position.set(p[0],0.13,p[1]); g.add(leg);
+  });
+  // aureola de anjo flutuando sobre a cabeça
+  const halo = new THREE.Mesh(new THREE.TorusGeometry(0.26,0.045,8,20), new THREE.MeshBasicMaterial({color:0xffe066}));
+  halo.position.set(0.68,1.05,0); halo.rotation.x = Math.PI/2.3; g.add(halo);
+  const haloGlow = new THREE.Mesh(new THREE.TorusGeometry(0.26,0.09,8,20), new THREE.MeshBasicMaterial({color:0xfff3b0, transparent:true, opacity:0.35}));
+  haloGlow.position.copy(halo.position); haloGlow.rotation.copy(halo.rotation); g.add(haloGlow);
+  return g;
+}
+function buildBotaPressao(){
+  const g = new THREE.Group();
+  const leather = L(0x3b2416), leatherDark = L(0x211205), metal = L(0xb8bcc2), metalDark = L(0x7d818a), red = L(0xd7263d);
+  // sola e calcanhar da bota
+  const sole = new THREE.Mesh(new THREE.BoxGeometry(0.6,0.14,0.95), leatherDark); sole.position.set(0.05,0.07,0.1); g.add(sole);
+  const heel = new THREE.Mesh(new THREE.BoxGeometry(0.34,0.22,0.34), leatherDark); heel.position.set(-0.2,0.2,-0.28); g.add(heel);
+  const toe = new THREE.Mesh(new THREE.BoxGeometry(0.42,0.32,0.4), leather); toe.position.set(0.22,0.24,0.35); g.add(toe);
+  // cano da bota (vira o corpo da panela de pressão)
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.34,0.4,0.85,10), leather); shaft.position.set(-0.02,0.65,0.02); g.add(shaft);
+  const strap = new THREE.Mesh(new THREE.BoxGeometry(0.62,0.1,0.62), leatherDark); strap.position.set(-0.02,0.55,0.02); g.add(strap);
+  // borda de metal onde a bota vira panela
+  const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.36,0.36,0.1,12), metal); rim.position.set(-0.02,1.08,0.02); g.add(rim);
+  // tampa da panela de pressão
+  const lid = new THREE.Mesh(new THREE.SphereGeometry(0.32,14,8,0,Math.PI*2,0,Math.PI/2), metal);
+  lid.position.set(-0.02,1.13,0.02); g.add(lid);
+  // alças da panela nas laterais
+  const handle1 = new THREE.Mesh(new THREE.TorusGeometry(0.09,0.03,8,14), metalDark);
+  handle1.position.set(0.38,1.0,0.02); handle1.rotation.y=Math.PI/2; g.add(handle1);
+  const handle2 = handle1.clone(); handle2.position.x=-0.42; g.add(handle2);
+  // válvula de pressão no topo
+  const valveStem = new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.035,0.18,8), metalDark); valveStem.position.set(-0.02,1.48,0.02); g.add(valveStem);
+  const valveKnob = new THREE.Mesh(new THREE.SphereGeometry(0.08,10,10), red); valveKnob.position.set(-0.02,1.6,0.02); g.add(valveKnob);
+  // marcador/relogio de pressão na lateral
+  const gauge = new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.08,0.04,10), L(0xf4f4f4)); gauge.position.set(0.05,1.22,0.34); gauge.rotation.x=Math.PI/2; g.add(gauge);
+  const gaugePin = new THREE.Mesh(new THREE.BoxGeometry(0.015,0.06,0.01), red); gaugePin.position.set(0.05,1.24,0.37); g.add(gaugePin);
+  return g;
+}
+function buildTremBala(){
+  const g = new THREE.Group();
+  const brass = L(0xd4a017), brassDark = L(0x8a6a1a), dark = L(0x1c1c1c), glass = L(0x8ecae6), red = L(0xd7263d);
+  // corpo em formato de bala (cilindro + cone), deitado apontando para +x
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.34,0.34,1.15,14), brass);
+  body.rotation.z = Math.PI/2; body.position.set(0,0.6,0); g.add(body);
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.34,0.55,14), brass);
+  nose.rotation.z = -Math.PI/2; nose.position.set(0.85,0.6,0); g.add(nose);
+  const noseTip = new THREE.Mesh(new THREE.SphereGeometry(0.07,8,8), L(0xf2e6b8)); noseTip.position.set(1.1,0.6,0); g.add(noseTip);
+  // "cartucho" traseiro (cabine do trem, mais escuro, como a base de uma bala)
+  const cab = new THREE.Mesh(new THREE.CylinderGeometry(0.36,0.36,0.4,14), brassDark);
+  cab.rotation.z = Math.PI/2; cab.position.set(-0.72,0.6,0); g.add(cab);
+  const window1 = new THREE.Mesh(new THREE.BoxGeometry(0.06,0.24,0.5), glass); window1.position.set(-0.75,0.68,0); g.add(window1);
+  // faixa vermelha de velocidade
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.5,0.09,0.08), red); stripe.position.set(0,0.62,0.35); g.add(stripe);
+  const stripe2 = stripe.clone(); stripe2.position.z=-0.35; g.add(stripe2);
+  // chaminé pequena
+  const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.08,0.22,8), dark); stack.position.set(-0.4,0.98,0); g.add(stack);
+  // rodinhas
+  [-0.85,-0.4,0.1,0.55].forEach(x=>{
+    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.16,0.42,14), dark);
+    wheel.rotation.z = Math.PI/2; wheel.position.set(x,0.16,0); g.add(wheel);
+  });
+  return g;
+}
+function buildVoxelBird(n){
+  let g;
+  if(n.tipo==="galopa") g = buildGalopa();
+  else if(n.tipo==="cavalona") g = buildCavalona();
+  else if(n.tipo==="tatudobem") g = buildTatuDoBem();
+  else if(n.tipo==="botapressao") g = buildBotaPressao();
+  else if(n.tipo==="trembala") g = buildTremBala();
+  else g = buildGalopera();
+  const scl = RARITY_SCALE[n.raridade] || 0.55;
+  g.scale.set(scl,scl,scl);
+  return g;
+}
+function addRarityRing(group, rar){
+  if(rar==="Comum") return;
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.85,1.05,24),
+    new THREE.MeshBasicMaterial({color:solidColorHex(rar), transparent:true, opacity:0.6, side:THREE.DoubleSide})
+  );
+  ring.rotation.x = -Math.PI/2; ring.position.y=0.03;
+  group.add(ring);
+}
+
+/* ================= MUNDO 3D ================= */
+const canvas = document.getElementById("world3d");
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8ecae6);
+scene.fog = new THREE.Fog(0x8ecae6, 26, 58);
+scene.add(new THREE.AmbientLight(0xffffff,0.9));
+const sun = new THREE.DirectionalLight(0xfff3d6,0.85); sun.position.set(12,22,10); scene.add(sun);
+
+const grass = new THREE.Mesh(new THREE.PlaneGeometry(80,80), L(0x63c74d));
+grass.rotation.x=-Math.PI/2; scene.add(grass);
+// listras decorativas na grama (estilo campo)
+for(let i=-8;i<8;i++){
+  const stripe = new THREE.Mesh(new THREE.PlaneGeometry(80,2), L(i%2===0?0x5cbf46:0x63c74d));
+  stripe.rotation.x=-Math.PI/2; stripe.position.set(0,0.005,i*5); scene.add(stripe);
+}
+// estrada / caminho onde os brainrots selvagens andam
+const road = new THREE.Mesh(new THREE.PlaneGeometry(60,5), L(0xdec38b));
+road.rotation.x=-Math.PI/2; road.position.set(0,0.01,0); scene.add(road);
+for(let x=-28;x<=28;x+=3){
+  const dash = new THREE.Mesh(new THREE.BoxGeometry(1.2,0.02,0.28), L(0xffffff));
+  dash.position.set(x,0.02,0); scene.add(dash);
+}
+// algumas nuvens
+for(let i=0;i<8;i++){
+  const cloud = new THREE.Group();
+  for(let j=0;j<3;j++){
+    const puff = new THREE.Mesh(new THREE.SphereGeometry(1.1+Math.random()*0.6,8,8), L(0xffffff));
+    puff.position.set(j*1.3,Math.random()*0.4,Math.random()*0.6);
+    cloud.add(puff);
+  }
+  cloud.position.set((Math.random()-0.5)*60, 13+Math.random()*4, (Math.random()-0.5)*60);
+  scene.add(cloud);
+}
+
+/* --- Base do jogador --- */
+const HOME_POS = {x:0, z:11};
+const home = new THREE.Group(); home.position.set(HOME_POS.x,0,HOME_POS.z); scene.add(home);
+const homeFloor = new THREE.Mesh(new THREE.PlaneGeometry(11,9), L(0xb98a52));
+homeFloor.rotation.x=-Math.PI/2; homeFloor.position.y=0.015; home.add(homeFloor);
+for(let i=0;i<12;i++){
+  const ang = (i/12)*Math.PI*2;
+  const post = new THREE.Mesh(new THREE.BoxGeometry(0.22,0.7,0.22), L(0x8a5a2e));
+  post.position.set(Math.cos(ang)*5.4,0.35,Math.sin(ang)*4.4);
+  home.add(post);
+}
+const flagPole = new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,3,8), L(0xcccccc));
+flagPole.position.set(0,1.5,4.2); home.add(flagPole);
+const flag = new THREE.Mesh(new THREE.BoxGeometry(1.1,0.7,0.05), L(0xff2fb0));
+flag.position.set(0.6,2.6,4.2); home.add(flag);
+const ownedGroup = new THREE.Group(); home.add(ownedGroup);
+
+function rebuildOwnedDisplay(){
+  ownedGroup.clear();
+  const cols = 5;
+  state.owned.forEach((n, i)=>{
+    const bird = buildVoxelBird(n);
+    addRarityRing(bird, n.raridade);
+    const row = Math.floor(i/cols), col = i%cols;
+    bird.position.set((col-(cols-1)/2)*1.9, 0, -2.6+row*1.9);
+    bird.userData = {type:"owned", index:i};
+    ownedGroup.add(bird);
+  });
+}
+function updateBaseStats(){
+  const total = state.owned.reduce((s,n)=>s+n.renda,0)*state.multiplier;
+  state._baseIncome = total;
+}
+function baseFull(){ return state.owned.length >= state.maxSlots; }
+
+/* --- Bases rivais --- */
+const NPC_POS = [{x:-15,z:-13},{x:15,z:-13},{x:0,z:-24}];
+const NPC_COLORS = [0x5f2f6f,0x6f2f3f,0x2f6f5f];
+let npcClusters = [];
+state.npcs = state.npcs; // placeholder, real load acontece depois
+function buildNpcClusters(){
+  npcClusters.forEach(c=>scene.remove(c.group));
+  npcClusters = [];
+  NPC_POS.forEach((pos, ni)=>{
+    const group = new THREE.Group(); group.position.set(pos.x,0,pos.z); scene.add(group);
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(4,28), L(NPC_COLORS[ni]));
+    floor.rotation.x=-Math.PI/2; floor.position.y=0.015; group.add(floor);
+    for(let i=0;i<14;i++){
+      const ang = (i/14)*Math.PI*2;
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.2,0.8,0.2), L(0x2a1550));
+      post.position.set(Math.cos(ang)*4.1,0.4,Math.sin(ang)*4.1);
+      group.add(post);
+    }
+    const shield = new THREE.Mesh(new THREE.SphereGeometry(4.3,16,12,0,Math.PI*2,0,Math.PI/1.7),
+      new THREE.MeshBasicMaterial({color:0x2ff3ff, transparent:true, opacity:0.16, side:THREE.DoubleSide}));
+    shield.position.y=0.2; shield.visible=false; group.add(shield);
+    const birdsGroup = new THREE.Group(); group.add(birdsGroup);
+    npcClusters.push({group, birdsGroup, shield});
+  });
+}
+function rebuildNpcBirds(ni){
+  const cluster = npcClusters[ni]; if(!cluster) return;
+  cluster.birdsGroup.clear();
+  const npc = state.npcs[ni];
+  const cols = 2;
+  npc.nichos.forEach((n, idx)=>{
+    const bird = buildVoxelBird(n);
+    addRarityRing(bird, n.raridade);
+    const row = Math.floor(idx/cols), col = idx%cols;
+    bird.position.set((col-(cols-1)/2)*1.8, 0, -1+row*1.9);
+    bird.userData = {type:"npcNicho", ni, idx};
+    cluster.birdsGroup.add(bird);
+  });
+}
+function rebuildAllNpcBirds(){ state.npcs.forEach((_,ni)=>rebuildNpcBirds(ni)); }
+function updateNpcShields(){
+  const now = Date.now();
+  state.npcs.forEach((npc,ni)=>{
+    const cluster = npcClusters[ni]; if(!cluster) return;
+    cluster.shield.visible = npc.protectedUntil > now;
+  });
+}
+
+/* --- Brainrots selvagens andando pela estrada --- */
+let spawnBirds = [];
+let lastSpawn = 0;
+function trySpawnLane(now){
+  if(now - lastSpawn < (2400+Math.random()*2000)) return;
+  lastSpawn = now;
+  if(spawnBirds.length>4) return;
+  const n = pickWeighted();
+  const bird = buildVoxelBird(n);
+  addRarityRing(bird, n.raridade);
+  const z = (Math.random()*1.8-0.9);
+  bird.position.set(-20, 0, z);
+  bird.userData = {type:"spawn", n, bought:false};
+  scene.add(bird);
+  const speed = n.raridade==="Secreto" ? 2.6 : (n.raridade==="Épico" ? 2.2 : (n.raridade==="Raro" ? 1.7 : 1.3+Math.random()*0.4));
+  spawnBirds.push({group:bird, n, speed, bought:false});
+  if(n.raridade==="Secreto"){
+    toast("🌟🌟 BRAINROT SECRETO APARECEU: "+n.nome.toUpperCase()+"! CORRA! 🌟🌟");
+  } else if(n.raridade==="Raro"||n.raridade==="Épico"){
+    toast("✨ UM BRAINROT "+n.raridade.toUpperCase()+" APARECEU: "+n.nome.toUpperCase()+"!");
+  }
+}
+function updateSpawnLane(dt){
+  spawnBirds = spawnBirds.filter(sb=>{
+    if(sb.bought) return false;
+    sb.group.position.x += sb.speed*dt;
+    sb.group.position.y = Math.abs(Math.sin(performance.now()/180 + sb.group.id))*0.15;
+    if(sb.group.position.x > 20){ scene.remove(sb.group); return false; }
+    return true;
+  });
+}
+
+/* --- Personagem controlável --- */
+function buildPlayer(){
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.58,0.7,0.34), L(0x2ff3ff)); body.position.y=0.75; g.add(body);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.5,0.5,0.5), L(0xf2c48d)); head.position.y=1.35; g.add(head);
+  const bandana = new THREE.Mesh(new THREE.BoxGeometry(0.54,0.14,0.54), L(0xff2fb0)); bandana.position.y=1.55; g.add(bandana);
+  const eye1 = new THREE.Mesh(new THREE.BoxGeometry(0.08,0.08,0.05), L(0x0a0a0a)); eye1.position.set(-0.12,1.35,0.26); g.add(eye1);
+  const eye2 = eye1.clone(); eye2.position.x=0.12; g.add(eye2);
+  const leg1 = new THREE.Mesh(new THREE.BoxGeometry(0.2,0.55,0.24), L(0x1c1c3a)); leg1.position.set(-0.15,0.28,0); g.add(leg1);
+  const leg2 = leg1.clone(); leg2.position.x=0.15; g.add(leg2);
+  const arm1 = new THREE.Mesh(new THREE.BoxGeometry(0.15,0.5,0.15), L(0x2ff3ff)); arm1.position.set(-0.4,0.78,0); g.add(arm1);
+  const arm2 = arm1.clone(); arm2.position.x=0.4; g.add(arm2);
+  g.userData.legs=[leg1,leg2]; g.userData.arms=[arm1,arm2];
+  return g;
+}
+const player = buildPlayer();
+player.position.set(0,0,7);
+scene.add(player);
+
+/* --- Câmera / Renderer --- */
+const camera = new THREE.PerspectiveCamera(50,1,0.1,220);
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+function resizeRenderer(){
+  const w = canvas.clientWidth||1, h = canvas.clientHeight||1;
+  renderer.setSize(w,h,false); camera.aspect = w/h; camera.updateProjectionMatrix();
+}
+function updateCamera(){
+  camera.position.set(player.position.x, 10, player.position.z+9);
+  camera.lookAt(player.position.x, player.position.y+1, player.position.z);
+}
+function worldToScreen(vec3){
+  const v = vec3.clone().project(camera);
+  const rect = canvas.getBoundingClientRect();
+  return { x: rect.left + (v.x*0.5+0.5)*rect.width, y: rect.top + (-v.y*0.5+0.5)*rect.height };
+}
+
+/* --- Controles: joystick + teclado --- */
+let moveVec = {x:0,y:0};
+let keys = {};
+window.addEventListener("keydown", e=>{ keys[e.key.toLowerCase()]=true; });
+window.addEventListener("keyup", e=>{ keys[e.key.toLowerCase()]=false; });
+function getMoveVector(){
+  let x=moveVec.x, z=moveVec.y;
+  if(keys["w"]||keys["arrowup"]) z-=1;
+  if(keys["s"]||keys["arrowdown"]) z+=1;
+  if(keys["a"]||keys["arrowleft"]) x-=1;
+  if(keys["d"]||keys["arrowright"]) x+=1;
+  const len = Math.hypot(x,z);
+  if(len>1){ x/=len; z/=len; }
+  return {x,z};
+}
+const joyBase = document.getElementById("joystickBase");
+const joyNub = document.getElementById("joystickNub");
+let joyCenter = {x:0,y:0};
+joyBase.addEventListener("pointerdown",(e)=>{
+  const rect = joyBase.getBoundingClientRect();
+  joyCenter = {x:rect.left+rect.width/2, y:rect.top+rect.height/2};
+  joyBase.setPointerCapture(e.pointerId);
+  updateJoy(e);
+});
+joyBase.addEventListener("pointermove",(e)=>{ if(e.pressure>0 || e.buttons>0) updateJoy(e); });
+function endJoy(){ moveVec = {x:0,y:0}; joyNub.style.transform = "translate(-50%,-50%)"; }
+joyBase.addEventListener("pointerup", endJoy);
+joyBase.addEventListener("pointercancel", endJoy);
+function updateJoy(e){
+  const dx = e.clientX-joyCenter.x, dy = e.clientY-joyCenter.y;
+  const maxR = 38;
+  const dist = Math.min(Math.hypot(dx,dy), maxR);
+  const ang = Math.atan2(dy,dx);
+  const nx = Math.cos(ang)*dist, ny = Math.sin(ang)*dist;
+  joyNub.style.transform = `translate(calc(-50% + ${nx}px), calc(-50% + ${ny}px))`;
+  moveVec = {x:(nx/maxR), y:(ny/maxR)};
+}
+
+function updatePlayer(dt){
+  const mv = getMoveVector();
+  const speed = 6;
+  if(mv.x!==0 || mv.z!==0){
+    player.position.x += mv.x*speed*dt;
+    player.position.z += mv.z*speed*dt;
+    player.rotation.y = Math.atan2(mv.x, mv.z);
+    const t = performance.now()/110;
+    player.userData.legs[0].rotation.x = Math.sin(t)*0.6;
+    player.userData.legs[1].rotation.x = -Math.sin(t)*0.6;
+    player.userData.arms[0].rotation.x = -Math.sin(t)*0.5;
+    player.userData.arms[1].rotation.x = Math.sin(t)*0.5;
+  } else {
+    player.userData.legs.forEach(l=>l.rotation.x=0);
+    player.userData.arms.forEach(a=>a.rotation.x=0);
+  }
+  player.position.x = clamp(player.position.x,-26,26);
+  player.position.z = clamp(player.position.z,-30,15);
+}
+
+/* ================= INTERAÇÃO POR PROXIMIDADE ================= */
+const INTERACT_RADIUS = 2.6;
+const tmpVec = new THREE.Vector3();
+let currentInteract = null;
+function dist2D(px,pz,ox,oz){ return Math.hypot(px-ox, pz-oz); }
+
+function findNearestInteractable(){
+  let best=null, bestDist=INTERACT_RADIUS;
+  if(state.carrying) return null;
+  spawnBirds.forEach(sb=>{
+    if(sb.bought) return;
+    const d = dist2D(player.position.x, player.position.z, sb.group.position.x, sb.group.position.z);
+    if(d<bestDist){ bestDist=d; best={type:"spawn", ref:sb}; }
+  });
+  state.npcs.forEach((npc,ni)=>{
+    const cluster = npcClusters[ni]; if(!cluster) return;
+    cluster.birdsGroup.children.forEach(mesh=>{
+      mesh.getWorldPosition(tmpVec);
+      const d = dist2D(player.position.x, player.position.z, tmpVec.x, tmpVec.z);
+      if(d<bestDist){ bestDist=d; best={type:"npcNicho", ni, idx:mesh.userData.idx, protected: npc.protectedUntil>Date.now()}; }
+    });
+  });
+  ownedGroup.children.forEach(mesh=>{
+    mesh.getWorldPosition(tmpVec);
+    const d = dist2D(player.position.x, player.position.z, tmpVec.x, tmpVec.z);
+    if(d<bestDist){ bestDist=d; best={type:"owned", index:mesh.userData.index}; }
+  });
+  return best;
+}
+function updateInteractUI(){
+  const wrap = document.getElementById("interactPrompt");
+  const btn = document.getElementById("interactBtn");
+  const nearest = findNearestInteractable();
+  currentInteract = nearest;
+  if(!nearest){ wrap.style.display="none"; return; }
+  wrap.style.display="block";
+  if(nearest.type==="spawn"){
+    btn.textContent = `🛒 COMPRAR ${nearest.ref.n.nome.toUpperCase()} ($${nearest.ref.n.preco})`;
+  } else if(nearest.type==="npcNicho"){
+    const n = state.npcs[nearest.ni].nichos[nearest.idx];
+    btn.textContent = nearest.protected ? `🔒 BASE PROTEGIDA` : `🥷 ROUBAR ${n?n.nome.toUpperCase():""}`;
+  } else if(nearest.type==="owned"){
+    const n = state.owned[nearest.index];
+    btn.textContent = `ℹ️ ${n.nome.toUpperCase()} • $${(n.renda*state.multiplier).toFixed(1)}/s`;
+  }
+}
+document.getElementById("interactBtn").onclick = ()=>{
+  if(!currentInteract) return;
+  if(currentInteract.type==="spawn") buyFromLane(currentInteract.ref);
+  else if(currentInteract.type==="npcNicho"){
+    if(currentInteract.protected){ toast("🔒 Base protegida!"); return; }
+    startSteal(currentInteract.ni, currentInteract.idx);
+  } else if(currentInteract.type==="owned"){
+    const n = state.owned[currentInteract.index];
+    toast(`${n.emoji} ${n.nome.toUpperCase()} • ${n.raridade} • $${(n.renda*state.multiplier).toFixed(1)}/s`);
+  }
+};
+
+/* ================= COMPRAR ================= */
+function buyFromLane(sb){
+  const n = sb.n;
+  if(baseFull()){ toast("🏠 BASE CHEIA! ("+state.maxSlots+"/"+state.maxSlots+") Venda uns Nichos na Loja pra abrir espaço."); return; }
+  if(state.money < n.preco){ toast("❌ Dinheiro insuficiente para "+n.nome+"!"); return; }
+  state.money -= n.preco;
+  sb.bought = true;
+  scene.remove(sb.group);
+  state.owned.push({...n, uid:"p"+(nextUid++)});
+  discover(n.nome); speak(n.nome);
+  const sp = worldToScreen(player.position.clone().setY(1.6));
+  floatMoneyAt(sp.x, sp.y, "-"+fmtMoney(n.preco));
+  burstParticlesAt(sp.x, sp.y, solidColorHex(n.raridade));
+  toast("💰 NICHO COMPRADO!");
+  rebuildOwnedDisplay(); updateBaseStats(); renderHud(); renderLoja(); save();
+}
+function addFromLoja(n){
+  if(baseFull()){ toast("🏠 BASE CHEIA! ("+state.maxSlots+"/"+state.maxSlots+") Venda uns Nichos pra abrir espaço."); return; }
+  state.money -= n.preco;
+  state.owned.push({...n, uid:"p"+(nextUid++)});
+  discover(n.nome); speak(n.nome);
+  toast("💰 NICHO COMPRADO!");
+  rebuildOwnedDisplay(); updateBaseStats(); renderHud(); renderLoja(); save();
+}
+
+/* ================= VENDER ================= */
+function sellPriceOf(n){ return Math.round(n.preco*0.5); }
+function sellOneByName(nome){
+  const idx = state.owned.findIndex(n=>n.nome===nome);
+  if(idx<0) return;
+  const n = state.owned.splice(idx,1)[0];
+  const price = sellPriceOf(n);
+  state.money += price;
+  toast("💰 "+n.nome.toUpperCase()+" VENDIDO POR "+fmtMoney(price)+"!");
+  rebuildOwnedDisplay(); updateBaseStats(); renderHud(); renderLoja(); renderVenda(); save();
+}
+
+/* ================= ROUBAR: pegar e correr para a base ================= */
+function startSteal(ni, idx){
+  if(state.carrying) return;
+  if(baseFull()){ toast("🏠 Base cheia! Não dá pra carregar mais Nichos."); return; }
+  const npc = state.npcs[ni];
+  const n = npc.nichos[idx];
+  if(!n || npc.protectedUntil > Date.now()){ toast("🔒 Base protegida!"); return; }
+  npc.nichos.splice(idx,1);
+  rebuildNpcBirds(ni);
+  const carriedMesh = buildVoxelBird(n);
+  carriedMesh.scale.multiplyScalar(0.55);
+  carriedMesh.position.set(0,2.1,0);
+  player.add(carriedMesh);
+  const rarityCatch = {Comum:0.03, Incomum:0.045, Raro:0.06, "Épico":0.09, Secreto:0.14};
+  state.carrying = {ni, nicho:n, mesh:carriedMesh, chance:(rarityCatch[n.raridade]||0.05)};
+  document.getElementById("carryBanner").style.display="block";
+  document.getElementById("carryText").textContent = "🏃 Corra para SUA BASE com "+n.nome.toUpperCase()+"!";
+  document.getElementById("interactPrompt").style.display="none";
+  toast("🥷 "+n.nome.toUpperCase()+" ROUBADO! Corra para sua base!");
+  state.carryTickId = setInterval(()=>{
+    if(!state.carrying) return;
+    if(Math.random() < state.carrying.chance){
+      const c = state.carrying;
+      state.npcs[c.ni].nichos.push(c.nicho);
+      player.remove(c.mesh);
+      clearInterval(state.carryTickId);
+      state.carrying = null;
+      document.getElementById("carryBanner").style.display="none";
+      toast("🚨 VOCÊ FOI PEGO! O brainrot voltou pra base rival.");
+      rebuildNpcBirds(c.ni); save();
+    }
+  }, 1000);
+  save();
+}
+function checkCarryArrival(){
+  if(!state.carrying) return;
+  const d = dist2D(player.position.x, player.position.z, HOME_POS.x, HOME_POS.z);
+  if(d < 5){
+    const c = state.carrying;
+    clearInterval(state.carryTickId);
+    player.remove(c.mesh);
+    state.owned.push({...c.nicho, uid:"p"+(nextUid++)});
+    discover(c.nicho.nome); speak(c.nicho.nome);
+    state.carrying = null;
+    document.getElementById("carryBanner").style.display="none";
+    toast("🥷 NICHO ROUBADO COM SUCESSO! Agora é seu!");
+    rebuildOwnedDisplay(); updateBaseStats(); renderHud(); save();
+  }
+}
+
+/* ================= HUD / MODAIS 2D ================= */
+function renderHud(){
+  document.getElementById("moneyBox").textContent = "💰 "+fmtMoney(state.money);
+  document.getElementById("multBox").innerHTML = "Rebirths: "+state.rebirths+"<br>x"+state.multiplier.toFixed(1);
+  document.getElementById("slotsBox").textContent = "🏠 "+state.owned.length+"/"+state.maxSlots;
+}
+function renderDex(){
+  document.getElementById("dexGrid").innerHTML = nichos.map(n=>{
+    const found = state.discovered.includes(n.nome);
+    if(!found) return `<div class="dex-card locked"><div class="emo">❓</div><div>???</div></div>`;
+    return `<div class="dex-card" style="border-color:${solidColor(n.raridade)}">
+      <div class="emo">${n.emoji}</div><div>${n.nome}</div>${rarityBadge(n.raridade)}
+      <div style="color:var(--lime); margin-top:2px;">$${n.preco} / $${n.renda}s</div></div>`;
+  }).join("");
+}
+function renderLoja(){
+  const grid = document.getElementById("lojaGrid");
+  const disponiveis = nichos.filter(n=>state.discovered.includes(n.nome));
+  if(!disponiveis.length){
+    grid.innerHTML = `<div class="empty-hint">Descubra brainrots no mapa para poder comprá-los aqui!</div>`;
+    return;
+  }
+  grid.innerHTML = disponiveis.map(n=>`
+    <div class="loja-item" style="border-color:${solidColor(n.raridade)}">
+      <div style="font-size:24px;">${n.emoji}</div>
+      <div style="font-size:11px; font-weight:700;">${n.nome}</div>
+      ${rarityBadge(n.raridade)}
+      <div style="font-size:10px; color:var(--lime); margin-top:3px;">$${n.preco} · $${n.renda}/s</div>
+      <button data-nome="${n.nome}" ${state.money<n.preco?'disabled':''}>COMPRAR</button>
+    </div>`).join("");
+  grid.querySelectorAll("button[data-nome]").forEach(btn=>{
+    btn.onclick = ()=>{
+      const n = nichos.find(x=>x.nome===btn.dataset.nome);
+      if(state.money < n.preco) return;
+      addFromLoja(n);
+    };
+  });
+}
+function groupedOwned(){
+  const map = {};
+  state.owned.forEach(n=>{
+    if(map[n.nome]) map[n.nome].count++;
+    else map[n.nome] = {...n, count:1};
+  });
+  return Object.values(map);
+}
+function renderVenda(){
+  const grid = document.getElementById("vendaGrid");
+  const groups = groupedOwned();
+  if(!groups.length){
+    grid.innerHTML = `<div class="empty-hint">Você ainda não tem brainrots pra vender.</div>`;
+    return;
+  }
+  grid.innerHTML = groups.map(n=>`
+    <div class="loja-item" style="border-color:${solidColor(n.raridade)}">
+      <div style="font-size:24px;">${n.emoji}</div>
+      <div style="font-size:11px; font-weight:700;">${n.nome} x${n.count}</div>
+      ${rarityBadge(n.raridade)}
+      <div style="font-size:10px; color:var(--yellow); margin-top:3px;">vender por $${sellPriceOf(n)}</div>
+      <button data-nome="${n.nome}" style="background:var(--pink); color:#fff;">VENDER 1</button>
+    </div>`).join("");
+  grid.querySelectorAll("button[data-nome]").forEach(btn=>{
+    btn.onclick = ()=> sellOneByName(btn.dataset.nome);
+  });
+}
+function renderRebirthInfo(){
+  const threshold = rebirthThreshold();
+  document.getElementById("rebirthInfo").innerHTML = `
+    Ao fazer Rebirth você perde seu dinheiro e os brainrots da sua base,
+    mas ganha <b>+0.5x</b> de multiplicador permanente de renda.<br><br>
+    Necessário: <b>${fmtMoney(threshold)}</b><br>
+    Você tem: <b>${fmtMoney(state.money)}</b>`;
+  document.getElementById("confirmRebirth").disabled = state.money < threshold;
+}
+function rebirthThreshold(){ return 4000 * Math.pow(2, state.rebirths); }
+
+function renderAll(){
+  renderHud(); rebuildOwnedDisplay(); updateBaseStats(); rebuildAllNpcBirds();
+  updateNpcShields(); renderLoja(); renderVenda(); updateProtectBtn(); updateRebirthBtn(); save();
+}
+
+/* ================= TICK: RENDA + EVENTOS ================= */
+setInterval(()=>{
+  const now = Date.now();
+  const income = state.owned.reduce((s,n)=>s+n.renda,0) * state.multiplier;
+  if(income>0){ state.money += income; renderHud(); renderLoja(); }
+  state.npcs.forEach(npc=>{
+    if(npc.protectedUntil < now && Math.random() < 0.05){
+      npc.protectedUntil = now + (8000+Math.random()*10000);
+    }
+  });
+  updateNpcShields();
+  updateLuckyEvent(now);
+  if(state.owned.length>0 && state.protectUntil < now){
+    const chance = 0.006 + Math.min(state.owned.length*0.001, 0.01);
+    if(Math.random() < chance) triggerRiskEvent();
+  }
+  save();
+}, 1000);
+
+function updateLuckyEvent(now){
+  const badge = document.getElementById("luckyBadge");
+  if(luckyActive()){
+    const left = Math.ceil((serverEvent.luckyUntil-now)/1000);
+    badge.style.display = "block";
+    badge.textContent = "🍀 LUCKY x2 ("+left+"s)";
+    serverEvent.wasLucky = true;
+  } else {
+    if(serverEvent.wasLucky){
+      serverEvent.wasLucky = false;
+      badge.style.display = "none";
+      spawnBag = [];
+      toast("⏰ Evento Lucky do servidor terminou.");
+    }
+    if(now >= serverEvent.nextLuckyCheckAt){
+      serverEvent.nextLuckyCheckAt = now + (60000+Math.random()*60000);
+      if(Math.random() < 0.35){
+        serverEvent.luckyUntil = now + 60000;
+        spawnBag = [];
+        toast("🍀 EVENTO LUCKY DO SERVIDOR! Chance de brainrots raros x2 por 60s!");
+      }
+    }
+  }
+}
+
+let riskActive = false;
+function triggerRiskEvent(){
+  if(riskActive || state.owned.length===0) return;
+  riskActive = true;
+  toast("⚠️ UM LADRÃO ESTÁ TENTANDO ROUBAR SUA BASE! Toque em PROTEGER!");
+  setTimeout(()=>{
+    if(state.protectUntil < Date.now()){
+      const idx = Math.floor(Math.random()*state.owned.length);
+      const lost = state.owned.splice(idx,1)[0];
+      toast("😢 "+lost.nome.toUpperCase()+" FOI ROUBADO DE VOCÊ!");
+      rebuildOwnedDisplay(); updateBaseStats(); save();
+    } else {
+      toast("🛡️ Você protegeu a base a tempo!");
+    }
+    riskActive = false;
+  }, 5000);
+}
+
+/* ================= PROTEGER ================= */
+function updateProtectBtn(){
+  const btn = document.getElementById("btnProtect");
+  const now = Date.now();
+  if(state.protectUntil > now){
+    btn.innerHTML = `<span class="big">🔒</span>${Math.ceil((state.protectUntil-now)/1000)}s`; btn.disabled=true;
+  } else if(state.protectCooldownUntil > now){
+    btn.innerHTML = `<span class="big">⏳</span>${Math.ceil((state.protectCooldownUntil-now)/1000)}s`; btn.disabled=true;
+  } else {
+    btn.innerHTML = `<span class="big">🛡️</span>PROTEGER`; btn.disabled=false;
+  }
+}
+document.getElementById("btnProtect").onclick = ()=>{
+  const now = Date.now();
+  if(state.protectUntil>now || state.protectCooldownUntil>now) return;
+  state.protectUntil = now+15000; state.protectCooldownUntil = now+45000;
+  toast("🔒 BASE PROTEGIDA!"); save();
+  setTimeout(()=>toast("🔓 PROTEÇÃO TERMINOU"), 15000);
+};
+setInterval(updateProtectBtn, 1000);
+
+/* ================= REBIRTH ================= */
+function updateRebirthBtn(){ document.getElementById("btnRebirth").disabled = state.money < rebirthThreshold(); }
+document.getElementById("btnRebirth").onclick = ()=>{ renderRebirthInfo(); document.getElementById("modalRebirth").classList.add("show"); };
+document.getElementById("confirmRebirth").onclick = ()=>{
+  if(state.money < rebirthThreshold()) return;
+  state.money = 0; state.owned = [];
+  state.multiplier = +(state.multiplier+0.5).toFixed(1);
+  state.rebirths += 1;
+  document.getElementById("modalRebirth").classList.remove("show");
+  toast("🔄 REBIRTH FEITO! Multiplicador agora é x"+state.multiplier.toFixed(1));
+  renderAll();
+};
+
+/* ================= MODAIS ================= */
+document.getElementById("btnLoja").onclick = ()=>{ renderLoja(); renderVenda(); document.getElementById("modalLoja").classList.add("show"); };
+document.getElementById("btnDex").onclick = ()=>{ renderDex(); document.getElementById("modalDex").classList.add("show"); };
+document.querySelectorAll("[data-close]").forEach(b=>b.onclick = ()=>{ b.closest(".modal-overlay").classList.remove("show"); });
+document.querySelectorAll(".modal-overlay").forEach(m=>{
+  m.addEventListener("click",(e)=>{ if(e.target===m) m.classList.remove("show"); });
+});
+
+/* ================= LOOP DE ANIMAÇÃO ================= */
+const clock = new THREE.Clock();
+let interactTimer = 0;
+function animate(){
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.1);
+  const now = performance.now();
+  resizeRenderer();
+  updatePlayer(dt);
+  updateCamera();
+  trySpawnLane(now);
+  updateSpawnLane(dt);
+  checkCarryArrival();
+  ownedGroup.children.forEach((b,i)=>{ b.position.y = Math.abs(Math.sin(now/500+i))*0.06; });
+  npcClusters.forEach(c=>{ c.birdsGroup.children.forEach((b,i)=>{ b.position.y = Math.abs(Math.sin(now/500+i))*0.06; }); });
+  interactTimer += dt;
+  if(interactTimer > 0.12){ interactTimer=0; updateInteractUI(); }
+  renderer.render(scene, camera);
+}
+
+/* ================= INIT ================= */
+document.addEventListener("pointerdown", unlockSpeech, {once:true});
+document.addEventListener("touchstart", unlockSpeech, {once:true});
+
+/* Trava de orientação: só funciona em tela cheia e em alguns navegadores,
+   por isso é só uma tentativa extra além do aviso de "gire o celular". */
+async function tryLockLandscape(){
+  try{
+    if(document.documentElement.requestFullscreen){
+      await document.documentElement.requestFullscreen();
+    }
+    if(screen.orientation && screen.orientation.lock){
+      await screen.orientation.lock("landscape");
+    }
+  }catch(e){ /* navegador não permite - o aviso na tela continua valendo */ }
+}
+document.getElementById("btnTryLock").addEventListener("click", tryLockLandscape);
+window.addEventListener("load", tryLockLandscape);
+
+load();
+buildNpcClusters();
+renderAll();
+animate();
+setInterval(save, 5000);
+window.addEventListener("beforeunload", save);
+window.addEventListener("load", ()=>{ document.getElementById("loadingMsg").style.display="none"; });
+setTimeout(()=>{ document.getElementById("loadingMsg").style.display="none"; }, 1500);
+
+/* ============================================================
+   ROUBE UM NICHO 3D — ADAPTADOR MULTIPLAYER
+   Cliente WebSocket + estado compartilhado.
+   O servidor é a autoridade para dinheiro, compras, roubos e eventos.
+   ============================================================ */
+(() => {
+  const MP = {
+    ws:null, id:null, name:"Jogador", room:"main",
+    remotes:new Map(), remoteBases:new Map(), remoteNames:new Map(),
+    connected:false, lastMoveSent:0, pendingBuys:new Set(), pendingSteals:new Set()
+  };
+
+  const statusEl = document.getElementById("onlineStatus");
+  const playersEl = document.getElementById("onlinePlayers");
+  const nameModal = document.getElementById("nameModal");
+  const nameInput = document.getElementById("playerNameInput");
+
+  function setStatus(text, cls=""){
+    statusEl.textContent = text;
+    statusEl.className = cls ? cls : "";
+  }
+  function send(type, data={}){
+    if(!MP.ws || MP.ws.readyState !== WebSocket.OPEN) return false;
+    MP.ws.send(JSON.stringify({type, ...data}));
+    return true;
+  }
+  function dist(a,b){ return Math.hypot(a.x-b.x, a.z-b.z); }
+
+  /* ----- jogadores remotos ----- */
+  function makeRemotePlayer(id, name){
+    const g = buildPlayer();
+    g.position.set(0,0,0);
+    scene.add(g);
+    const label = document.createElement("div");
+    label.className = "remote-name";
+    label.textContent = name || "Jogador";
+    document.body.appendChild(label);
+    MP.remotes.set(id, {group:g, target:{x:0,z:0,rot:0}, name:name||"Jogador", label});
+    return MP.remotes.get(id);
+  }
+  function removeRemotePlayer(id){
+    const r=MP.remotes.get(id);
+    if(!r) return;
+    scene.remove(r.group);
+    r.label.remove();
+    MP.remotes.delete(id);
+  }
+  function updateRemoteLabels(){
+    const rect=canvas.getBoundingClientRect();
+    MP.remotes.forEach(r=>{
+      const v=r.group.position.clone().setY(2.1).project(camera);
+      const x=rect.left+(v.x*.5+.5)*rect.width;
+      const y=rect.top+(-v.y*.5+.5)*rect.height;
+      r.label.style.left=x+"px"; r.label.style.top=y+"px";
+      r.label.style.display=(v.z<1 && v.z>-1)?"block":"none";
+    });
+  }
+  function updateRemotes(dt){
+    MP.remotes.forEach(r=>{
+      r.group.position.x += (r.target.x-r.group.position.x)*Math.min(1,dt*12);
+      r.group.position.z += (r.target.z-r.group.position.z)*Math.min(1,dt*12);
+      let d = Math.hypot(r.target.x-r.group.position.x,r.target.z-r.group.position.z);
+      if(d>.03){
+        r.group.rotation.y=r.target.rot;
+        const t=performance.now()/110;
+        r.group.userData.legs[0].rotation.x=Math.sin(t)*.6;
+        r.group.userData.legs[1].rotation.x=-Math.sin(t)*.6;
+      }
+    });
+    updateRemoteLabels();
+  }
+
+  /* ----- bases remotas ----- */
+  function clearRemoteBase(id){
+    const b=MP.remoteBases.get(id);
+    if(!b) return;
+    scene.remove(b.group);
+    MP.remoteBases.delete(id);
+  }
+  function renderRemoteBase(data){
+    let b=MP.remoteBases.get(data.id);
+    if(!b){
+      const group=new THREE.Group();
+      group.position.set(data.x,0,data.z);
+      scene.add(group);
+      const floor=new THREE.Mesh(new THREE.CircleGeometry(4,28),L(0x3b4f8f));
+      floor.rotation.x=-Math.PI/2; floor.position.y=.015; group.add(floor);
+      for(let i=0;i<14;i++){
+        const a=i/14*Math.PI*2;
+        const post=new THREE.Mesh(new THREE.BoxGeometry(.2,.8,.2),L(0x1b2d5c));
+        post.position.set(Math.cos(a)*4.1,.4,Math.sin(a)*4.1); group.add(post);
+      }
+      const nameTag=document.createElement("div");
+      nameTag.className="remote-name"; nameTag.textContent=data.name||"Jogador";
+      document.body.appendChild(nameTag);
+      b={group,birds:new THREE.Group(),shield:null,nameTag};
+      group.add(b.birds);
+      const shield=new THREE.Mesh(
+        new THREE.SphereGeometry(4.3,16,12,0,Math.PI*2,0,Math.PI/1.7),
+        new THREE.MeshBasicMaterial({color:0x2ff3ff,transparent:true,opacity:.16,side:THREE.DoubleSide})
+      );
+      shield.position.y=.2; group.add(shield); b.shield=shield;
+      MP.remoteBases.set(data.id,b);
+    }
+    b.group.position.set(data.x,0,data.z);
+    b.shield.visible=!!data.protected;
+    b.birds.clear();
+    (data.owned||[]).forEach((n,i)=>{
+      const bird=buildVoxelBird(n); addRarityRing(bird,n.raridade);
+      const cols=5,row=Math.floor(i/cols),col=i%cols;
+      bird.position.set((col-(cols-1)/2)*1.6,-.0,-2.2+row*1.6);
+      bird.userData={type:"remoteOwned",ownerId:data.id,index:i,nicho:n};
+      b.birds.add(bird);
+    });
+  }
+
+  /* ----- spawns globais ----- */
+  function upsertSpawn(s){
+    let existing=spawnBirds.find(x=>x.uid===s.uid);
+    if(existing){
+      existing.group.position.x=s.x; existing.group.position.z=s.z;
+      existing.n=s.n; return;
+    }
+    const bird=buildVoxelBird(s.n); addRarityRing(bird,s.n.raridade);
+    bird.position.set(s.x,0,s.z);
+    bird.userData={type:"spawn",n:s.n,bought:false,uid:s.uid};
+    scene.add(bird);
+    spawnBirds.push({group:bird,n:s.n,speed:s.speed||1.5,bought:false,uid:s.uid});
+  }
+  function removeSpawn(uid){
+    const i=spawnBirds.findIndex(x=>x.uid===uid);
+    if(i<0)return;
+    scene.remove(spawnBirds[i].group); spawnBirds.splice(i,1);
+  }
+
+  /* ----- aplicação de estado ----- */
+  function applySelf(s){
+    if(!s)return;
+    state.money=s.money;
+    state.owned=s.owned||[];
+    state.discovered=s.discovered||[];
+    state.rebirths=s.rebirths||0;
+    state.multiplier=s.multiplier||1;
+    state.protectUntil=s.protectUntil||0;
+    state.protectCooldownUntil=s.protectCooldownUntil||0;
+    state.maxSlots=s.maxSlots||20;
+    if(s.position){
+      player.position.x=s.position.x; player.position.z=s.position.z;
+    }
+    renderHud(); rebuildOwnedDisplay(); updateBaseStats(); renderLoja(); renderVenda(); updateProtectBtn(); updateRebirthBtn();
+  }
+
+  function applyWorld(w){
+    if(!w)return;
+    if(w.spawns){
+      const ids=new Set(w.spawns.map(s=>s.uid));
+      spawnBirds.slice().forEach(s=>{if(!ids.has(s.uid))removeSpawn(s.uid)});
+      w.spawns.forEach(upsertSpawn);
+    }
+    (w.players||[]).forEach(p=>{
+      if(p.id===MP.id){ applySelf(p); return; }
+      let r=MP.remotes.get(p.id)||makeRemotePlayer(p.id,p.name);
+      r.name=p.name; r.target={x:p.position?.x||0,z:p.position?.z||0,rot:p.rotation||0};
+      renderRemoteBase(p);
+    });
+  }
+
+  function connect(){
+    const protocol=location.protocol==="https:"?"wss":"ws";
+    const url=(location.host && location.protocol.startsWith("http"))
+      ? `${protocol}://${location.host}`
+      : "ws://localhost:3000";
+    try{
+      MP.ws=new WebSocket(url);
+    }catch(e){ setStatus("● OFFLINE","bad"); return; }
+
+    MP.ws.onopen=()=>{
+      MP.connected=true; setStatus("● ONLINE","ok");
+      send("JOIN",{name:MP.name,room:MP.room});
+    };
+    MP.ws.onclose=()=>{
+      MP.connected=false; setStatus("● DESCONECTADO","bad");
+      playersEl.textContent="0 ONLINE";
+      setTimeout(()=>{if(nameModal.classList.contains("show")===false)connect()},3000);
+    };
+    MP.ws.onerror=()=>setStatus("● ERRO","bad");
+    MP.ws.onmessage=(ev)=>{
+      let m; try{m=JSON.parse(ev.data)}catch{return}
+      if(m.type==="WELCOME"){
+        MP.id=m.id; applySelf(m.player); applyWorld(m.world);
+        playersEl.textContent=(m.world.players?.length||1)+" ONLINE";
+        nameModal.classList.remove("show");
+        toast("🌐 ONLINE! Sala "+MP.room);
+      } else if(m.type==="WORLD"){
+        applyWorld(m.world);
+        playersEl.textContent=(m.world.players?.length||1)+" ONLINE";
+      } else if(m.type==="PLAYER_JOINED"){
+        if(m.player.id!==MP.id) makeRemotePlayer(m.player.id,m.player.name);
+        toast("👋 "+m.player.name+" entrou na sala!");
+      } else if(m.type==="PLAYER_LEFT"){
+        removeRemotePlayer(m.id); clearRemoteBase(m.id);
+        toast("🚪 Um jogador saiu.");
+      } else if(m.type==="MONEY"){
+        state.money=m.money; renderHud(); renderLoja(); updateRebirthBtn();
+      } else if(m.type==="EVENT"){
+        serverEvent.luckyUntil=m.luckyUntil||0;
+        serverEvent.nextLuckyCheckAt=m.nextLuckyCheckAt||Date.now()+999999;
+        updateLuckyEvent(Date.now());
+      } else if(m.type==="STEAL_RESULT"){
+        toast(m.ok ? "🥷 ROUBO VALIDADO PELO SERVIDOR!" : "❌ "+(m.reason||"Roubo recusado"));
+      } else if(m.type==="ERROR"){
+        toast("❌ "+m.message);
+      }
+    };
+  }
+
+  /* ----- servidor controla movimento ----- */
+  const originalUpdatePlayer=updatePlayer;
+  updatePlayer=function(dt){
+    originalUpdatePlayer(dt);
+    const now=performance.now();
+    if(MP.connected && now-MP.lastMoveSent>80){
+      MP.lastMoveSent=now;
+      send("MOVE",{x:player.position.x,z:player.position.z,rotation:player.rotation.y});
+    }
+  };
+
+  /* ----- compra pela estrada ----- */
+  const localBuy=buyFromLane;
+  buyFromLane=function(sb){
+    if(!MP.connected){ localBuy(sb); return; }
+    if(!sb || !sb.uid)return;
+    if(MP.pendingBuys.has(sb.uid))return;
+    MP.pendingBuys.add(sb.uid);
+    send("BUY_NICHO",{uid:sb.uid});
+    setTimeout(()=>MP.pendingBuys.delete(sb.uid),1500);
+  };
+
+  /* ----- loja ----- */
+  const localAddFromLoja=addFromLoja;
+  addFromLoja=function(n){
+    if(!MP.connected){ localAddFromLoja(n); return; }
+    send("BUY_STORE",{nome:n.nome});
+  };
+
+  /* ----- venda ----- */
+  const localSell=sellOneByName;
+  sellOneByName=function(nome){
+    if(!MP.connected){ localSell(nome); return; }
+    send("SELL_NICHO",{nome});
+  };
+
+  /* ----- proteção ----- */
+  document.getElementById("btnProtect").onclick=function(){
+    if(!MP.connected){
+      const now=Date.now();
+      if(state.protectUntil>now||state.protectCooldownUntil>now)return;
+      state.protectUntil=now+15000; state.protectCooldownUntil=now+45000;
+      toast("🔒 BASE PROTEGIDA!"); return;
+    }
+    send("PROTECT");
+  };
+
+  /* ----- rebirth ----- */
+  document.getElementById("confirmRebirth").onclick=function(){
+    if(MP.connected){ send("REBIRTH"); return; }
+    if(state.money < rebirthThreshold())return;
+    state.money=0; state.owned=[];
+    state.multiplier=+(state.multiplier+.5).toFixed(1); state.rebirths++;
+    document.getElementById("modalRebirth").classList.remove("show"); renderAll();
+  };
+
+  /* ----- roubo entre jogadores ----- */
+  let remoteTarget=null;
+  const oldFind=findNearestInteractable;
+  findNearestInteractable=function(){
+    const baseResult=oldFind();
+    if(baseResult)return baseResult;
+    if(state.carrying || !MP.connected)return null;
+    let best=null,bd=2.8;
+    MP.remoteBases.forEach((b,id)=>{
+      const rp=MP.remotes.get(id);
+      if(!rp)return;
+      const d=dist(player.position,rp.group.position);
+      if(d>4.8)return;
+      b.birds.children.forEach(mesh=>{
+        const wp=new THREE.Vector3(); mesh.getWorldPosition(wp);
+        const dd=dist(player.position,wp);
+        if(dd<bd){
+          bd=dd; best={type:"remoteNicho",ownerId:id,index:mesh.userData.index,nicho:mesh.userData.nicho};
+        }
+      });
+    });
+    return best;
+  };
+
+  const oldUpdateInteractUI=updateInteractUI;
+  updateInteractUI=function(){
+    oldUpdateInteractUI();
+    const nearest=currentInteract;
+    if(nearest && nearest.type==="remoteNicho"){
+      document.getElementById("interactPrompt").style.display="block";
+      document.getElementById("interactBtn").textContent="🥷 ROUBAR "+nearest.nicho.nome.toUpperCase();
+    }
+  };
+
+  document.getElementById("interactBtn").addEventListener("click",()=>{
+    if(!currentInteract || currentInteract.type!=="remoteNicho")return;
+    send("STEAL_NICHO",{ownerId:currentInteract.ownerId,index:currentInteract.index});
+  });
+
+  /* ----- servidor envia posição dos jogadores; cliente não cria economia local ----- */
+  const oldAnimate=animate;
+  /* Não substituímos o loop: apenas adicionamos um loop paralelo para interpolação. */
+  setInterval(()=>{
+    updateRemotes(.1);
+    if(MP.connected) updateProtectBtn();
+  },100);
+
+  /* ----- login ----- */
+  document.getElementById("joinOnlineBtn").onclick=()=>{
+    MP.name=(nameInput.value||"Jogador").trim().slice(0,16)||"Jogador";
+    connect();
+    setStatus("● CONECTANDO...");
+  };
+  nameInput.addEventListener("keydown",e=>{if(e.key==="Enter")document.getElementById("joinOnlineBtn").click()});
+})();
+
+</script>
+</body>
+</html>
